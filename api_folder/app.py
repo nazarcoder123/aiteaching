@@ -5,7 +5,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker,declarative_base 
 
 # postgresql://postgres:password@hostname:5433(port)/databasename
-DATABASE_URL = "postgresql://postgres:Nazar123@localhost:5433/student_db" # Multitent
+DATABASE_URL = "postgresql://postgres:Nazar123@localhost:5433/student_db" 
 
 
 
@@ -13,7 +13,7 @@ engine = create_engine(DATABASE_URL)
 
 SessionLocal = sessionmaker(
     autocommit=False,  
-    autoflush=False, 
+    autoflush=False, # write the sql query
     bind=engine
 )
 
@@ -72,9 +72,21 @@ def get_db():
 # let's build CRUD operations using postgresql
 
 import os
-from fastapi import FastAPI, Depends, HTTPException, status
+import json
+from fastapi import FastAPI, Depends, HTTPException, status, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 
-app = FastAPI() 
+app = FastAPI(title="Student Management API with A2UI") 
+
+# Enable CORS for React frontend (Vite runs on 5173 by default)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+) 
 
 # ------------------------------------------------------------------------------
 # 1. GET /students - Read all students
