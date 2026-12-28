@@ -6,8 +6,8 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from langchain.agents import create_agent
+from langchain.mcp import MCPAdapter
 from langchain_openai import ChatOpenAI
-from langchain_mcp_adapters.client import MultiServerMCPClient
 
 load_dotenv()
 
@@ -23,57 +23,50 @@ llm = ChatOpenAI(
 async def main():
 
     # Locate FastMCP server
-    server_path = Path(__file__).parent / "server.py"
+    server_path = (Path(__file__).parent / "calculator_server.py").resolve()
 
-    # Connect LangChain to FastMCP
-    client = MultiServerMCPClient(
-        {
-            "calculator": {
-                "transport": "stdio",
-                "command": os.sys.executable,
-                "args": [str(server_path.resolve())],
-            }
-        }
-    )
+    # Connect LangChain to FastMCP over stdio (keep open across loop turns
+    # to reuse one session instead of restarting the subprocess per tool call)
+    async with MCPAdapter(server_path) as adapter:
 
-    # Discover MCP tools
-    tools = await client.get_tools()
+        # Discover MCP tools
+        tools = await adapter.list_tools()
 
-    print("\nAvailable MCP tools:")
+        print("\nAvailable MCP tools:")
 
-    for tool in tools:
-        print(tool.name)
+        for tool in tools:
+            print(tool.name)
 
-    # Create LangChain agent
-    agent = create_agent(
-        model=llm,
-        tools=tools,
-        system_prompt=(
-            "You are a helpful mathematical assistant. "
-            "Use the calculator MCP tools for all calculations. "
-            "Never calculate arithmetic mentally. "
-            "Explain the result clearly."
-        )
-    )
-
-    # Ask the agent
-    while True:
-
-        user_input = input("\nAsk something (type exit to quit): ")
-
-        if user_input.lower() == "exit":
-            break
-
-        response = await agent.ainvoke(
-            {
-                "messages": [
-                    {"role": "user", "content": user_input}
-                ]
-            }
+        # Create LangChain agent
+        agent = create_agent(
+            model=llm,
+            tools=tools,
+            system_prompt=(
+                "You are a helpful mathematical assistant. "
+                "Use the calculator MCP tools for all calculations. "
+                "Never calculate arithmetic mentally. "
+                "Explain the result clearly."
+            )
         )
 
-        print("\nAI Response:")
-        print(response["messages"][-1].content)
+        # Ask the agent
+        while True:
+
+            user_input = input("\nAsk something (type exit to quit): ")
+
+            if user_input.lower() == "exit":
+                break
+
+            response = await agent.ainvoke(
+                {
+                    "messages": [
+                        {"role": "user", "content": user_input}
+                    ]
+                }
+            )
+
+            print("\nAI Response:")
+            print(response["messages"][-1].content)
 
 
 if __name__ == "__main__":
